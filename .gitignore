@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+.env.*
+
+# Downloaded model weights (YOLOv8 downloads these on first run)
+*.pt
+*.pth
+
+# Photos you upload and pictures or videos the app writes out
+uploads/
+uploaded/
+output/
+outputs/
+runs/
+output_detected.mp4
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Frontend
+node_modules/
+dist/
+
+# Operating system junk
+.DS_Store
+Thumbs.db
