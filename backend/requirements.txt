@@ -6,3 +6,7 @@ opencv-python-headless
 pillow
 numpy
 sqlalchemy
+imageio-ffmpeg
+bcrypt
+PyJWT
+python-dotenv

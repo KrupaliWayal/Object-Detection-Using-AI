@@ -311,3 +311,173 @@ td {
     flex-direction: column;
   }
 }
+
+.mode-toggle {
+  display: inline-flex;
+  width: fit-content;
+  background: #eef2f6;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+}
+
+.toggle-btn {
+  background: transparent;
+  color: #3d4a5c;
+  padding: 8px 16px;
+  border-radius: 8px;
+}
+
+.toggle-btn.active {
+  background: #1f6feb;
+  color: white;
+}
+
+video {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #101828;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  background: #eef2f6;
+  color: #1c2430;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.history-thumb-wrap {
+  position: relative;
+}
+
+.history-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5c6b7e;
+  background: #eef2f6;
+  font-size: 0.9rem;
+}
+
+.video-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(16, 24, 40, 0.8);
+  color: white;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+}
+
+.failed-badge {
+  background: #fff1f1;
+  color: #9b1c1c;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.user-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-email {
+  font-size: 0.9rem;
+  color: #3d4a5c;
+  font-weight: 500;
+}
+
+.logout-btn {
+  background: #eef2f6;
+  color: #1c2430;
+  padding: 7px 12px;
+  font-size: 0.9rem;
+}
+
+.logout-btn:hover {
+  background: #dfe6ee;
+}
+
+.auth-container {
+  max-width: 440px;
+  margin: 24px auto 0;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.field input {
+  padding: 10px 12px;
+  border: 1px solid #cfd8e3;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.field input:focus {
+  outline: 2px solid #1f6feb;
+  outline-offset: 1px;
+}
+
+.auth-switch {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #3d4a5c;
+}
+
+.auth-switch a {
+  color: #1f6feb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-switch a:hover {
+  text-decoration: underline;
+}
+
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrapper input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.eye-btn {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  color: #5c6b7e;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.eye-btn:hover {
+  background: #eef2f6;
+  color: #1c2430;
+}

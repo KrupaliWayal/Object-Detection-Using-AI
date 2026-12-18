@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { apiFetch } from "../api.js";
 import DetectionTable from "../components/DetectionTable.jsx";
-
-const API_BASE = "http://127.0.0.1:8000";
+import LabelChips from "../components/LabelChips.jsx";
 
 function formatDate(isoString) {
   return new Date(isoString).toLocaleString();
 }
 
-function formatObjectCount(count) {
-  return `${count} ${count === 1 ? "object" : "objects"}`;
+function formatJobSummary(job) {
+  if (job.status === "processing") {
+    return "Processing...";
+  }
+  if (job.status === "failed") {
+    return "Failed";
+  }
+  return `${job.total_objects} ${job.total_objects === 1 ? "object" : "objects"}`;
 }
 
 export default function HistoryPage() {
@@ -23,7 +29,7 @@ export default function HistoryPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/history`);
+      const response = await apiFetch("/history");
       if (!response.ok) {
         throw new Error("Could not load history.");
       }
@@ -59,7 +65,7 @@ export default function HistoryPage() {
     setDetailLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/history/${jobId}`);
+      const response = await apiFetch(`/history/${jobId}`);
       if (!response.ok) {
         throw new Error("Could not load detection details.");
       }
@@ -77,14 +83,14 @@ export default function HistoryPage() {
     event.stopPropagation();
 
     const confirmed = window.confirm(
-      `Delete "${job.original_filename}" from history? This will also delete its saved image files.`
+      `Delete "${job.original_filename}" from history? This will also delete its saved files.`
     );
     if (!confirmed) {
       return;
     }
 
     try {
-      const response = await fetch(`${API_BASE}/history/${job.id}`, {
+      const response = await apiFetch(`/history/${job.id}`, {
         method: "DELETE",
       });
       if (!response.ok) {
@@ -103,8 +109,8 @@ export default function HistoryPage() {
     <>
       <h1>Detection history</h1>
       <p className="intro">
-        Every photo you scan is saved here. Click any card to inspect the full image and
-        detected objects.
+        Every photo and video you scan is saved here. Click any card to inspect the full
+        result.
       </p>
 
       {error && <p className="error">{error}</p>}
@@ -115,9 +121,9 @@ export default function HistoryPage() {
         <div className="empty-state">
           <p>No detection history yet.</p>
           <p className="empty-subtext">
-            Upload a photo on the Detect page and your saved results will appear here.
+            Upload a photo or video on the Detect page and your saved results will appear here.
           </p>
-          <Link className="primary-link" to="/">
+          <Link className="primary-link" to="/detect">
             Go to Detect
           </Link>
         </div>
@@ -139,18 +145,32 @@ export default function HistoryPage() {
                 }
               }}
             >
-              <img
-                className="history-thumb"
-                src={job.thumbnail_url}
-                alt={`Annotated result for ${job.original_filename}`}
-              />
+              <div className="history-thumb-wrap">
+                {job.thumbnail_url ? (
+                  <img
+                    className="history-thumb"
+                    src={job.thumbnail_url}
+                    alt={`Thumbnail for ${job.original_filename}`}
+                  />
+                ) : (
+                  <div className="history-thumb history-thumb-placeholder">No preview</div>
+                )}
+                {job.type === "video" && <span className="video-badge">Video</span>}
+              </div>
+
               <div className="history-card-body">
                 <div className="history-filename" title={job.original_filename}>
                   {job.original_filename}
                 </div>
                 <div className="history-meta">{formatDate(job.created_at)}</div>
                 <div className="history-footer">
-                  <span className="object-badge">{formatObjectCount(job.total_objects)}</span>
+                  <span
+                    className={
+                      job.status === "failed" ? "object-badge failed-badge" : "object-badge"
+                    }
+                  >
+                    {formatJobSummary(job)}
+                  </span>
                   <button
                     type="button"
                     className="delete-btn"
@@ -172,9 +192,9 @@ export default function HistoryPage() {
               <div>
                 <h2>{selectedJob.original_filename}</h2>
                 <p className="history-meta">
+                  {selectedJob.type === "video" ? "Video" : "Image"} ·{" "}
                   {formatDate(selectedJob.created_at)} · Confidence{" "}
-                  {Math.round(selectedJob.confidence * 100)}% ·{" "}
-                  {formatObjectCount(selectedJob.total_objects)}
+                  {Math.round(selectedJob.confidence * 100)}% · {formatJobSummary(selectedJob)}
                 </p>
               </div>
               <button
@@ -186,22 +206,55 @@ export default function HistoryPage() {
               </button>
             </div>
 
-            <div className="results">
-              <div>
-                <h3>Annotated photo</h3>
-                <img
-                  src={selectedJob.annotated_image_url}
-                  alt={`Annotated ${selectedJob.original_filename}`}
-                />
+            {selectedJob.type === "video" ? (
+              <div className="results">
+                <div>
+                  <h3>Annotated video</h3>
+                  {selectedJob.status === "done" && selectedJob.output_video_url ? (
+                    <video controls src={selectedJob.output_video_url} />
+                  ) : selectedJob.status === "processing" ? (
+                    <p className="empty">Video is still processing. Check back in a moment.</p>
+                  ) : (
+                    <p className="error">{selectedJob.error || "Video processing failed."}</p>
+                  )}
+                </div>
+                <div>
+                  <h3>Summary</h3>
+                  {selectedJob.status === "done" ? (
+                    <>
+                      <p className="history-meta" style={{ marginBottom: "12px" }}>
+                        Processed {selectedJob.total_frames} frames
+                      </p>
+                      <LabelChips
+                        labelCounts={selectedJob.label_counts}
+                        emptyMessage="No objects were detected in this video."
+                      />
+                    </>
+                  ) : selectedJob.status === "processing" ? (
+                    <p className="empty">Summary will appear once processing finishes.</p>
+                  ) : (
+                    <p className="empty">No summary available.</p>
+                  )}
+                </div>
               </div>
-              <div>
-                <h3>Detections</h3>
-                <DetectionTable
-                  detections={selectedJob.detections}
-                  emptyMessage="No objects were detected in this photo."
-                />
+            ) : (
+              <div className="results">
+                <div>
+                  <h3>Annotated photo</h3>
+                  <img
+                    src={selectedJob.annotated_image_url}
+                    alt={`Annotated ${selectedJob.original_filename}`}
+                  />
+                </div>
+                <div>
+                  <h3>Detections</h3>
+                  <DetectionTable
+                    detections={selectedJob.detections}
+                    emptyMessage="No objects were detected in this photo."
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

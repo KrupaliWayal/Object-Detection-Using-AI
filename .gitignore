@@ -8,6 +8,7 @@ env/
 # Secrets
 .env
 .env.*
+!.env.example
 
 # Downloaded model weights (YOLOv8 downloads these on first run)
 *.pt
