@@ -6,6 +6,7 @@ Python program. This program checks who is logged in, finds the objects,
 saves the results to SQLite under that user, and sends the answer back.
 """
 
+import asyncio
 import base64
 from collections import Counter
 from datetime import datetime, timezone
@@ -15,6 +16,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
 import uuid
 
 import cv2
@@ -29,6 +31,8 @@ from fastapi import (
     HTTPException,
     Request,
     UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -37,7 +41,13 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from ultralytics import YOLO
 
-from auth import create_access_token, get_current_user, hash_password, verify_password
+from auth import (
+    create_access_token,
+    get_current_user,
+    hash_password,
+    verify_password,
+    verify_token_and_get_user,
+)
 from database import Base, SessionLocal, engine, get_db
 from models import Detection, Job, User
 
@@ -618,3 +628,112 @@ def delete_history_item(
     db.commit()
 
     return {"deleted": True, "id": job_id}
+
+
+def run_webcam_inference(frame_bytes: bytes, confidence: float) -> dict | None:
+    """Decode one JPEG frame and run YOLOv8n at imgsz=320 (runs in thread executor)."""
+    np_buf = np.frombuffer(frame_bytes, dtype=np.uint8)
+    frame = cv2.imdecode(np_buf, cv2.IMREAD_COLOR)
+    if frame is None:
+        return None
+
+    frame_height, frame_width = frame.shape[:2]
+    start = time.perf_counter()
+    results = model.predict(source=frame, conf=confidence, imgsz=320, verbose=False)
+    inference_ms = round((time.perf_counter() - start) * 1000, 1)
+
+    detections = []
+    boxes = results[0].boxes
+    if boxes is not None and len(boxes) > 0:
+        for class_id, score, xyxy in zip(
+            boxes.cls.cpu().numpy(),
+            boxes.conf.cpu().numpy(),
+            boxes.xyxy.cpu().numpy(),
+        ):
+            detections.append(
+                {
+                    "label": model.names[int(class_id)],
+                    "confidence": round(float(score), 4),
+                    "box": [round(float(v), 1) for v in xyxy],
+                }
+            )
+
+    return {
+        "detections": detections,
+        "frame_width": frame_width,
+        "frame_height": frame_height,
+        "inference_ms": inference_ms,
+    }
+
+
+@app.websocket("/ws/webcam")
+async def webcam_ws(
+    websocket: WebSocket,
+    token: str | None = None,
+    conf: float = 0.25,
+):
+    """
+    Live webcam detection over WebSocket.
+    Validates JWT from ?token=..., drops stale frames when busy, and never writes to DB/disk.
+    """
+    db = SessionLocal()
+    try:
+        user = verify_token_and_get_user(token, db)
+    finally:
+        db.close()
+
+    if not user:
+        await websocket.close(code=1008)
+        return
+
+    await websocket.accept()
+
+    current_conf = max(0.0, min(1.0, float(conf)))
+    latest_frame: bytes | None = None
+    frame_ready = asyncio.Event()
+    closed = False
+    loop = asyncio.get_running_loop()
+
+    async def receive_loop():
+        nonlocal latest_frame, current_conf, closed
+        try:
+            while True:
+                msg = await websocket.receive()
+                if msg.get("type") == "websocket.disconnect":
+                    break
+                if msg.get("bytes"):
+                    # Keep only the newest frame so inference never lags behind.
+                    latest_frame = msg["bytes"]
+                    frame_ready.set()
+                elif msg.get("text"):
+                    try:
+                        data = json.loads(msg["text"])
+                        if "conf" in data:
+                            current_conf = max(0.0, min(1.0, float(data["conf"])))
+                    except (ValueError, TypeError):
+                        pass
+        except WebSocketDisconnect:
+            pass
+        finally:
+            closed = True
+            frame_ready.set()
+
+    async def process_loop():
+        nonlocal latest_frame
+        while not closed:
+            await frame_ready.wait()
+            if closed:
+                break
+            frame_bytes = latest_frame
+            latest_frame = None
+            frame_ready.clear()
+            if not frame_bytes:
+                continue
+
+            payload = await loop.run_in_executor(
+                None, run_webcam_inference, frame_bytes, current_conf
+            )
+            if payload is not None and not closed:
+                await websocket.send_json(payload)
+
+    await asyncio.gather(receive_loop(), process_loop(), return_exceptions=True)

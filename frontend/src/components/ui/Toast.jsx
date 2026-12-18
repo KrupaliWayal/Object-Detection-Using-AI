@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 
 export default function Toast({ toast, onClose }) {
@@ -14,7 +15,18 @@ export default function Toast({ toast, onClose }) {
       ) : (
         <CheckCircle2 size={18} className="shrink-0 text-[var(--success)]" />
       )}
-      <span className="text-[14px] text-[var(--text-primary)]">{toast.message}</span>
+      <div className="flex flex-wrap items-center gap-2 text-[14px] text-[var(--text-primary)]">
+        <span>{toast.message}</span>
+        {toast.action?.to && (
+          <Link
+            to={toast.action.to}
+            onClick={onClose}
+            className="font-medium text-[var(--accent-text)] hover:underline"
+          >
+            {toast.action.label}
+          </Link>
+        )}
+      </div>
       <button
         type="button"
         onClick={onClose}

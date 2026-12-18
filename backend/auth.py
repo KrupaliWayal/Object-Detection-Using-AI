@@ -49,6 +49,19 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
+def verify_token_and_get_user(token: str | None, db: Session) -> User | None:
+    """Decode a JWT string and return the matching User, or None if invalid/expired."""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        user_id = int(payload["sub"])
+    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError, KeyError, ValueError):
+        return None
+
+    return db.query(User).filter(User.id == user_id).first()
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
@@ -60,15 +73,7 @@ def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="Not authenticated. Please log in.")
 
-    try:
-        payload = jwt.decode(credentials.credentials, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
-        user_id = int(payload["sub"])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Session expired. Please log in again.")
-    except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise HTTPException(status_code=401, detail="Invalid token. Please log in again.")
-
-    user = db.query(User).filter(User.id == user_id).first()
+    user = verify_token_and_get_user(credentials.credentials, db)
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid token. User not found.")
+        raise HTTPException(status_code=401, detail="Invalid or expired token. Please log in again.")
     return user

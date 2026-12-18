@@ -6,11 +6,13 @@ import { useTheme } from "./context/ThemeContext.jsx";
 import { Button, Spinner } from "./components/ui";
 import DetectPage from "./pages/DetectPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
+import LivePage from "./pages/LivePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 
 const PAGE_TITLES = {
   "/detect": "Detect — Object Detector",
+  "/live": "Live — Object Detector",
   "/history": "History — Object Detector",
   "/login": "Log in — Object Detector",
   "/register": "Create account — Object Detector",
@@ -89,6 +91,9 @@ export default function App() {
                 <NavLink to="/detect" className={navLinkClass}>
                   Detect
                 </NavLink>
+                <NavLink to="/live" className={navLinkClass}>
+                  Live
+                </NavLink>
                 <NavLink to="/history" className={navLinkClass}>
                   History
                 </NavLink>
@@ -156,6 +161,9 @@ export default function App() {
                 <NavLink to="/detect" className={navLinkClass}>
                   Detect
                 </NavLink>
+                <NavLink to="/live" className={navLinkClass}>
+                  Live
+                </NavLink>
                 <NavLink to="/history" className={navLinkClass}>
                   History
                 </NavLink>
@@ -191,6 +199,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DetectPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/live"
+            element={
+              <ProtectedRoute>
+                <LivePage />
               </ProtectedRoute>
             }
           />
